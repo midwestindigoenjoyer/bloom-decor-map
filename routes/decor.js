@@ -47,7 +47,7 @@ router.get('/decor', async (req, res) => {
 
   try {
     const query = buildOverpassQuery(parseFloat(lat), parseFloat(lon), parseInt(radius));
-    const elements = await queryOverpass(query, 45000);
+    const elements = await queryOverpass(query);
 
     debug('Raw elements from Overpass:', elements.length);
 
@@ -130,13 +130,13 @@ router.get('/decor', async (req, res) => {
 
     logOverpassMetric({ type: 'search', durationMs: elapsed, success: false, error: error.message, radius: parseInt(radius) });
 
-    if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+    if (error.kind === 'timeout') {
       return res.status(504).json({
         error: 'Overpass API timed out. Try a smaller radius or different location.',
         queryTimeMs: elapsed
       });
     }
-    if (error.response?.status === 429) {
+    if (error.kind === 'rate_limited') {
       return res.status(429).json({
         error: 'Rate limited by Overpass API. Please wait a moment and try again.',
         queryTimeMs: elapsed
@@ -180,7 +180,7 @@ router.get('/decor-browse', async (req, res) => {
       return res.status(400).json({ error: 'Unknown decor category: ' + category });
     }
 
-    const elements = await queryOverpass(query, 30000);
+    const elements = await queryOverpass(query);
     const decor = DECOR_MAPPINGS.find(d => d.name === category);
 
     const bboxCenterLat = (parseFloat(south) + parseFloat(north)) / 2;
@@ -223,13 +223,13 @@ router.get('/decor-browse', async (req, res) => {
     const bboxStr = `${south},${west},${north},${east}`;
     logOverpassMetric({ type: 'browse', durationMs: elapsed, success: false, error: error.message, bbox: bboxStr, categories: [category] });
 
-    if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+    if (error.kind === 'timeout') {
       return res.status(504).json({
         error: 'Query was too large and timed out. Please zoom in and try again.',
         queryTimeMs: elapsed
       });
     }
-    if (error.response?.status === 429) {
+    if (error.kind === 'rate_limited') {
       return res.status(429).json({ error: 'Rate limited. Please wait a moment.' });
     }
     res.status(500).json({ error: 'Browse failed: ' + error.message });
@@ -274,7 +274,7 @@ router.get('/decor-browse-multi', async (req, res) => {
       return res.status(400).json({ error: 'No valid categories found' });
     }
 
-    const elements = await queryOverpass(query, 30000);
+    const elements = await queryOverpass(query);
 
     // Pre-build lookup map for the requested decors
     const decorByName = {};
@@ -332,13 +332,13 @@ router.get('/decor-browse-multi', async (req, res) => {
     const bboxStr = `${south},${west},${north},${east}`;
     logOverpassMetric({ type: 'browse-multi', durationMs: elapsed, success: false, error: error.message, bbox: bboxStr, categories: decorNames });
 
-    if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+    if (error.kind === 'timeout') {
       return res.status(504).json({
         error: 'Query was too large and timed out. Please zoom in and try again.',
         queryTimeMs: elapsed
       });
     }
-    if (error.response?.status === 429) {
+    if (error.kind === 'rate_limited') {
       return res.status(429).json({ error: 'Rate limited. Please wait a moment.' });
     }
     res.status(500).json({ error: 'Browse refresh failed: ' + error.message });

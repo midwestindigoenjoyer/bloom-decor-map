@@ -11,11 +11,23 @@ Queries OpenStreetMap data to show which decor types are available at a given lo
 ## How it works
 
 1. Search an address or click/tap the map.
-2. The server queries the [Overpass API](https://overpass-api.de/) for OSM elements near that point.
+2. The browser queries the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) for OSM elements near that point.
 3. Each element's tags are matched against decor category definitions.
 4. Matching locations are rendered on the map, with a results list sorted by distance.
 
 You can also pick a decor type first and see all matching locations in the current map viewport.
+
+### Overpass reliability and caching
+
+Public Overpass servers are often overloaded, so data access is built to avoid them where possible and survive them failing:
+
+- **Mirror pool** (`public/overpass-client.js`): VK (`maps.vk.com`, `maps.mail.ru`), then `overpass.private.coffee`, with `overpass-api.de` as the last resort. If a mirror hasn't answered within 5s, the next one is started in parallel and the first good response wins. Mirrors that return 429/5xx or time out are skipped for 30–60s. Responses that are HTTP 200 but carry an Overpass runtime-error `remark` (server-side timeout / out of memory) count as failures, not as "no decor here".
+- **Tile cache** (`public/decor-tiles.js`): requests are snapped to zoom-15 map tiles (~1.2 km) and cached per tile and per decor category in IndexedDB for 14 days. Revisiting an area, re-selecting a category, or searching near an earlier search makes no network request. Only missing tiles are fetched when panning. Editing a category's tags in `decor-mappings.js` invalidates that category's cached tiles automatically.
+- **One request at a time**: Overpass requests from the page are queued, and Browse categories picked while a request is in flight are merged into a single follow-up query.
+- In Browse, **Refresh** loads the current view from cache where possible; pressing it again on the same view forces a fresh fetch.
+- Run `DecorTiles.clear()` in the browser console to wipe the cache.
+
+The Express dev server (`npm start`) uses the same mirror client (`utils/overpass.js`) for its `/api/*` routes, but does not cache.
 
 ## Getting started
 
@@ -71,3 +83,4 @@ To add or adjust a category, edit the `DECOR_MAPPINGS` array. OSM tag reference:
 - This tool uses **live OSM data**. Pikmin Bloom uses OSM data that may be years out of date, so results can differ from the game.
 - Pikmin Bloom also pulls from Foursquare, but this data is not accessible, and even if it were, it would be impossible to calibrate without being able to see the game's source code. Most of the game data seems to come from OSM anyway.
 - The game's detector range is **100 meters** (`DETECTOR_RANGE` in `public/decor-mappings.js`).
+- Search matches nodes by exact distance, and ways/relations (parks, large buildings, etc.) when their **bounding box** is within range. This is slightly more generous than OSM geometry for large or oddly shaped areas (e.g. an L-shaped park can match from its empty corner).

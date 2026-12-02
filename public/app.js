@@ -19,46 +19,34 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
 }
 
 // ===========================
-// Overpass API (with fallback server)
+// Search-area helpers
 // ===========================
-const OVERPASS_SERVERS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter'
-];
+// Overpass access lives in overpass-client.js (mirror pool, hedging, cooldowns)
+// and decor-tiles.js (tile cache + request queue).
 
-async function queryOverpass(query, timeoutMs = 45000, externalSignal = null) {
-  let lastError;
-  for (const server of OVERPASS_SERVERS) {
-    if (externalSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    const onCancel = () => ctrl.abort();
-    externalSignal?.addEventListener('abort', onCancel, { once: true });
-    try {
-      const response = await fetch(server, {
-        method: 'POST',
-        body: query,
-        headers: { 'Content-Type': 'text/plain' },
-        signal: ctrl.signal
-      });
-      clearTimeout(timer);
-      externalSignal?.removeEventListener('abort', onCancel);
-      if (!response.ok) throw new Error(`Overpass error: HTTP ${response.status}`);
-      const data = await response.json();
-      return data.elements || [];
-    } catch (err) {
-      clearTimeout(timer);
-      externalSignal?.removeEventListener('abort', onCancel);
-      if (externalSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      lastError = err;
-    }
-  }
-  if (lastError?.name === 'AbortError') {
-    const e = new Error('Request timed out.');
-    e.isTimeout = true;
-    throw e;
-  }
-  throw lastError;
+/** Bounding box of the search circle, for the tile cache. */
+function searchBounds(lat, lon, radius) {
+  const latDelta = radius / 111320;
+  const lonDelta = radius / (111320 * Math.cos(lat * Math.PI / 180));
+  return { south: lat - latDelta, west: lon - lonDelta, north: lat + latDelta, east: lon + lonDelta };
+}
+
+/**
+ * Distance in meters from a point to an element: exact for nodes, and to the
+ * nearest edge of the bounding box (0 if inside) for ways and relations.
+ */
+function distanceToElement(lat, lon, el) {
+  if (!el.bounds) return calculateDistance(lat, lon, el.lat, el.lon);
+  const b = el.bounds;
+  const nearLat = Math.max(b.minlat, Math.min(b.maxlat, lat));
+  const nearLon = Math.max(b.minlon, Math.min(b.maxlon, lon));
+  return calculateDistance(lat, lon, nearLat, nearLon);
+}
+
+/** Leaflet map bounds as a plain { south, west, north, east } object. */
+function viewBounds() {
+  const b = map.getBounds();
+  return { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() };
 }
 
 // ===========================
@@ -106,6 +94,7 @@ let searchController = null;        // AbortController for the active search que
 const queryTracker = new Map(); // id -> { label, status: 'loading'|'success'|'error', controller, retryFn }
 let activeBrowseCategories = new Set();  // multi-select
 let browseResultsData = {};  // category -> results array
+let lastBrowseViewKey = null;  // tile range of the last loaded browse view (Refresh on the same view forces a refetch)
 let lastSearchLat = null;
 let lastSearchLon = null;
 let isLoading = false;  // true while any Overpass query is in-flight
@@ -673,22 +662,20 @@ async function fetchBrowseDecor(category) {
   trackQuery(category, label, controller, () => fetchBrowseDecor(category));
 
   try {
-    const bounds = map.getBounds();
-    const south = bounds.getSouth(), west = bounds.getWest();
-    const north = bounds.getNorth(), east = bounds.getEast();
+    if (!decor) throw new Error('Unknown decor category: ' + category);
+    const bounds = viewBounds();
+    const { south, west, north, east } = bounds;
 
-    const query = buildOverpassBboxQuery(south, west, north, east, category);
-    if (!query) throw new Error('Unknown decor category: ' + category);
-
-    const elements = await queryOverpass(query, 30000, controller.signal);
+    const { elements } = await DecorTiles.load(bounds, [category], { signal: controller.signal });
+    lastBrowseViewKey = DecorTiles.viewKey(bounds);
     const bboxCLat = (south + north) / 2;
     const bboxCLon = (west + east) / 2;
 
     const results = elements
       .filter(el => el.tags)
       .map(el => {
-        const elLat = el.lat ?? el.center?.lat;
-        const elLon = el.lon ?? el.center?.lon;
+        const elLat = el.lat;
+        const elLon = el.lon;
         if (!elLat || !elLon) return null;
         const inBbox = elLat >= south && elLat <= north && elLon >= west && elLon <= east;
         const displayLat = (el.type === 'relation' && !inBbox) ? bboxCLat : elLat;
@@ -720,14 +707,16 @@ async function refreshBrowseViewport() {
   trackQuery('__refresh__', label, controller, () => refreshBrowseViewport());
 
   try {
-    const bounds = map.getBounds();
-    const south = bounds.getSouth(), west = bounds.getWest();
-    const north = bounds.getNorth(), east = bounds.getEast();
+    const bounds = viewBounds();
+    const { south, west, north, east } = bounds;
 
-    const query = buildOverpassBboxQueryMulti(south, west, north, east, decorNames);
-    if (!query) return;
+    // Normally served from the tile cache where possible. Pressing Refresh
+    // again on a view that was already loaded forces a fresh fetch.
+    const viewKey = DecorTiles.viewKey(bounds);
+    const force = viewKey === lastBrowseViewKey;
 
-    const elements = await queryOverpass(query, 30000, controller.signal);
+    const { elements } = await DecorTiles.load(bounds, decorNames, { signal: controller.signal, force });
+    lastBrowseViewKey = viewKey;
 
     const decorByName = {};
     DECOR_MAPPINGS.filter(d => decorNames.includes(d.name)).forEach(d => { decorByName[d.name] = d; });
@@ -740,8 +729,8 @@ async function refreshBrowseViewport() {
     const bboxCLon = (west + east) / 2;
 
     elements.filter(el => el.tags).forEach(el => {
-      const elLat = el.lat ?? el.center?.lat;
-      const elLon = el.lon ?? el.center?.lon;
+      const elLat = el.lat;
+      const elLon = el.lon;
       if (!elLat || !elLon) return;
 
       const inBbox = elLat >= south && elLat <= north && elLon >= west && elLon <= east;
@@ -868,19 +857,23 @@ async function fetchDecor(lat, lon) {
   searchController = new AbortController();
 
   try {
-    const query = buildOverpassQuery(lat, lon, SEARCH_RADIUS);
-    const elements = await queryOverpass(query, 45000, searchController.signal);
+    const { elements } = await DecorTiles.load(
+      searchBounds(lat, lon, SEARCH_RADIUS),
+      DECOR_MAPPINGS.map(d => d.name),
+      { signal: searchController.signal }
+    );
 
     const decorResults = [];
     const seen = new Set();
 
     elements.forEach(element => {
       if (!element.tags) return;
+      if (distanceToElement(lat, lon, element) > SEARCH_RADIUS) return;
       const decors = matchDecorCategories(element.tags);
       if (decors.length === 0) return;
 
-      const elLat = element.lat ?? element.center?.lat;
-      const elLon = element.lon ?? element.center?.lon;
+      const elLat = element.lat;
+      const elLon = element.lon;
       if (!elLat || !elLon) return;
 
       // Snap large-area relation centroids to the search point
@@ -1287,10 +1280,9 @@ function updateRadiusCircle(lat, lon) {
  * very small radii.
  */
 function zoomToSearchArea(lat, lon) {
-  const latDelta = SEARCH_RADIUS / 111320;
-  const lonDelta = SEARCH_RADIUS / (111320 * Math.cos(lat * Math.PI / 180));
+  const b = searchBounds(lat, lon, SEARCH_RADIUS);
   map.fitBounds(
-    [[lat - latDelta, lon - lonDelta], [lat + latDelta, lon + lonDelta]],
+    [[b.south, b.west], [b.north, b.east]],
     { padding: [80, 80], maxZoom: 17, animate: true }
   );
 }
