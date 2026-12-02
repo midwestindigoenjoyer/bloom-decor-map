@@ -446,19 +446,37 @@ const DECOR_MAPPINGS = [
   }
 ];
 
+// ===========================
+// Overpass query builders
+// ===========================
+
+// Server-side limits sent with every query. Lower values get admitted sooner
+// on busy public servers (Overpass schedules by timeout × maxsize), and
+// [timeout] caps how long a hopeless query can hold a slot.
+const OVERPASS_MAXSIZE = 134217728; // 128 MiB (server default is 512 MiB)
+
 /**
- * Build Overpass query for all decor types within detector range.
+ * Build the union of tag-filter statements for a set of decors.
  *
  * Handles two tag matching modes:
  *   tags      – simple OR logic: any single tag match counts
  *   tagGroups – compound AND logic: every tag in a group must match;
  *               groups themselves are OR'd (e.g. Shrines & Temples)
+ *
+ * Values sharing a key are folded into one anchored regex so each OSM key is
+ * scanned once, and identical compound statements are deduplicated.
+ *
+ * @param {object[]} decors  - Entries from DECOR_MAPPINGS
+ * @param {string}   spatial - Spatial filter appended to every statement, e.g.
+ *                             "(around:100,lat,lon)" or "(s,w,n,e)". Pass ""
+ *                             when the query sets a global [bbox:...].
+ * @returns {string[]} Overpass QL statements
  */
-function buildOverpassQuery(lat, lon, radius = DETECTOR_RANGE) {
+function buildFilterStatements(decors, spatial) {
   const tagsByKey = {};
-  const compoundLines = [];
+  const compoundLines = new Set();
 
-  DECOR_MAPPINGS.forEach(decor => {
+  decors.forEach(decor => {
     (decor.tags || []).forEach(tag => {
       if (!tagsByKey[tag.key]) tagsByKey[tag.key] = new Set();
       tagsByKey[tag.key].add(tag.value);
@@ -466,7 +484,7 @@ function buildOverpassQuery(lat, lon, radius = DETECTOR_RANGE) {
 
     (decor.tagGroups || []).forEach(group => {
       const predicates = group.map(t => `["${t.key}"="${t.value}"]`).join('');
-      compoundLines.push(`nwr${predicates}(around:${radius},${lat},${lon});`);
+      compoundLines.add(`nwr${predicates}${spatial};`);
     });
   });
 
@@ -474,20 +492,82 @@ function buildOverpassQuery(lat, lon, radius = DETECTOR_RANGE) {
   for (const [key, values] of Object.entries(tagsByKey)) {
     const valueArray = Array.from(values);
     if (valueArray.length === 1) {
-      tagQueries.push(`nwr["${key}"="${valueArray[0]}"](around:${radius},${lat},${lon});`);
+      tagQueries.push(`nwr["${key}"="${valueArray[0]}"]${spatial};`);
     } else {
       const regexPattern = valueArray.map(v => v.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')).join('|');
-      tagQueries.push(`nwr["${key}"~"^(${regexPattern})$"](around:${radius},${lat},${lon});`);
+      tagQueries.push(`nwr["${key}"~"^(${regexPattern})$"]${spatial};`);
     }
   }
 
+  return [...tagQueries, ...compoundLines];
+}
+
+function wrapQuery(settings, statements, out) {
   return `
-[out:json][timeout:30];
+${settings};
 (
-  ${[...tagQueries, ...compoundLines].join('\n  ')}
+  ${statements.join('\n  ')}
 );
-out center tags qt;
+${out};
   `.trim();
+}
+
+/**
+ * Build Overpass query for all decor types within detector range.
+ * Used by the Express server's /api/decor route.
+ */
+function buildOverpassQuery(lat, lon, radius = DETECTOR_RANGE) {
+  return wrapQuery(
+    `[out:json][timeout:25][maxsize:${OVERPASS_MAXSIZE}]`,
+    buildFilterStatements(DECOR_MAPPINGS, `(around:${radius},${lat},${lon})`),
+    'out center tags qt'
+  );
+}
+
+/**
+ * Build a single Overpass query for multiple decor types within a bounding box.
+ * Deduplicates tag queries across categories so the same OSM key/value pair
+ * is only fetched once even if several selected decors share it.
+ * Used by the Express server's /api/decor-browse(-multi) routes.
+ */
+function buildOverpassBboxQueryMulti(south, west, north, east, decorNames) {
+  const relevantDecors = DECOR_MAPPINGS.filter(d => decorNames.includes(d.name));
+  if (relevantDecors.length === 0) return null;
+
+  return wrapQuery(
+    `[out:json][timeout:25][maxsize:${OVERPASS_MAXSIZE}]`,
+    buildFilterStatements(relevantDecors, `(${south},${west},${north},${east})`),
+    'out center tags qt'
+  );
+}
+
+/**
+ * Build Overpass query for a specific decor type within a bounding box.
+ */
+function buildOverpassBboxQuery(south, west, north, east, decorName) {
+  return buildOverpassBboxQueryMulti(south, west, north, east, [decorName]);
+}
+
+/**
+ * Build the query the browser's tile cache uses (see decor-tiles.js).
+ *
+ * Differences from the bbox query above:
+ *   - A global [bbox:...] setting instead of repeating the bbox per statement.
+ *   - `out tags bb` instead of `out center tags`: nodes keep their exact
+ *     coordinate and ways/relations come back with their bounding box, so the
+ *     cache can file each element under every tile it overlaps.
+ *
+ * @param {number} timeoutSec - Server-side [timeout]; keep small for small areas
+ */
+function buildOverpassTileQuery(south, west, north, east, decorNames, timeoutSec = 15) {
+  const relevantDecors = DECOR_MAPPINGS.filter(d => decorNames.includes(d.name));
+  if (relevantDecors.length === 0) return null;
+
+  return wrapQuery(
+    `[out:json][timeout:${timeoutSec}][maxsize:${OVERPASS_MAXSIZE}][bbox:${south},${west},${north},${east}]`,
+    buildFilterStatements(relevantDecors, ''),
+    'out tags bb qt'
+  );
 }
 
 /**
@@ -535,80 +615,6 @@ function matchDecorCategories(tags) {
   return matches;
 }
 
-/**
- * Build Overpass query for a specific decor type within a bounding box.
- * Used by the "Browse by Decor" tab to find all instances in the current viewport.
- */
-function buildOverpassBboxQuery(south, west, north, east, decorName) {
-  const decor = DECOR_MAPPINGS.find(d => d.name === decorName);
-  if (!decor) return null;
-
-  const bbox = `${south},${west},${north},${east}`;
-
-  const tagQueries = (decor.tags || []).map(tag =>
-    `nwr["${tag.key}"="${tag.value}"](${bbox});`
-  );
-
-  const compoundLines = (decor.tagGroups || []).map(group => {
-    const predicates = group.map(t => `["${t.key}"="${t.value}"]`).join('');
-    return `nwr${predicates}(${bbox});`;
-  });
-
-  return `
-[out:json][timeout:30];
-(
-  ${[...tagQueries, ...compoundLines].join('\n  ')}
-);
-out center tags qt;
-  `.trim();
-}
-
-/**
- * Build a single Overpass query for multiple decor types within a bounding box.
- * Deduplicates tag queries across categories so the same OSM key/value pair
- * is only fetched once even if several selected decors share it.
- * Used by the "Refresh view" button on the Browse tab.
- */
-function buildOverpassBboxQueryMulti(south, west, north, east, decorNames) {
-  const relevantDecors = DECOR_MAPPINGS.filter(d => decorNames.includes(d.name));
-  if (relevantDecors.length === 0) return null;
-
-  const bbox = `${south},${west},${north},${east}`;
-  const tagsByKey = {};
-  const compoundLines = new Set(); // deduplicate identical compound queries
-
-  relevantDecors.forEach(decor => {
-    (decor.tags || []).forEach(tag => {
-      if (!tagsByKey[tag.key]) tagsByKey[tag.key] = new Set();
-      tagsByKey[tag.key].add(tag.value);
-    });
-
-    (decor.tagGroups || []).forEach(group => {
-      const predicates = group.map(t => `["${t.key}"="${t.value}"]`).join('');
-      compoundLines.add(`nwr${predicates}(${bbox});`);
-    });
-  });
-
-  const tagQueries = [];
-  for (const [key, values] of Object.entries(tagsByKey)) {
-    const valueArray = Array.from(values);
-    if (valueArray.length === 1) {
-      tagQueries.push(`nwr["${key}"="${valueArray[0]}"](${bbox});`);
-    } else {
-      const regexPattern = valueArray.map(v => v.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')).join('|');
-      tagQueries.push(`nwr["${key}"~"^(${regexPattern})$"](${bbox});`);
-    }
-  }
-
-  return `
-[out:json][timeout:30];
-(
-  ${[...tagQueries, ...compoundLines].join('\n  ')}
-);
-out center tags qt;
-  `.trim();
-}
-
 // Browser: expose as globals (no module system). Node: the Express server requires this file directly.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -617,6 +623,7 @@ if (typeof module !== 'undefined' && module.exports) {
     buildOverpassQuery,
     buildOverpassBboxQuery,
     buildOverpassBboxQueryMulti,
+    buildOverpassTileQuery,
     matchDecorCategories
   };
 } else {
@@ -625,5 +632,6 @@ if (typeof module !== 'undefined' && module.exports) {
   window.buildOverpassQuery = buildOverpassQuery;
   window.buildOverpassBboxQuery = buildOverpassBboxQuery;
   window.buildOverpassBboxQueryMulti = buildOverpassBboxQueryMulti;
+  window.buildOverpassTileQuery = buildOverpassTileQuery;
   window.matchDecorCategories = matchDecorCategories;
 }

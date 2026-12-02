@@ -1,45 +1,31 @@
 /**
- * Overpass API client
+ * Overpass API client (server side)
  *
- * Overpass is a read-only OSM API for querying geographic data.
- * We use two public servers and fall back to the second if the first fails.
+ * Thin wrapper around public/overpass-client.js so the dev server and the
+ * browser share one mirror list and one failover strategy (hedged requests,
+ * per-mirror cooldowns, detection of "HTTP 200 but timed out" responses).
  *
- * Docs: https://overpass-api.de/api/interpreter
+ * Errors are OverpassError instances with a `kind`:
+ *   'timeout' | 'rate_limited' | 'unavailable' | 'bad_query'
  */
 
-const axios = require('axios');
-
-const OVERPASS_SERVERS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter'
-];
+const { queryOverpass: query, OverpassError } = require('../public/overpass-client');
 
 /**
- * Send an Overpass QL query, trying each server in order until one succeeds.
+ * Send an Overpass QL query to the mirror pool.
  *
- * @param {string} query - Overpass QL query string
- * @param {number} [timeoutMs=45000] - Request timeout in milliseconds
+ * @param {string} overpassQuery - Overpass QL query string
+ * @param {number} [timeoutMs=35000] - Per-mirror timeout in milliseconds
  * @returns {Promise<object[]>} Array of OSM elements from the response
- * @throws If all servers fail or the request times out
+ * @throws {OverpassError} If every mirror fails
  */
-async function queryOverpass(query, timeoutMs = 45000) {
-  let lastError;
-
-  for (const server of OVERPASS_SERVERS) {
-    try {
-      const response = await axios.post(server, query, {
-        headers: { 'Content-Type': 'text/plain' },
-        timeout: timeoutMs
-      });
-      return response.data.elements || [];
-    } catch (err) {
-      console.error(`Overpass server ${server} failed:`, err.message);
-      lastError = err;
-      // Try the next server
+function queryOverpass(overpassQuery, timeoutMs = 35000) {
+  return query(overpassQuery, {
+    attemptTimeoutMs: timeoutMs,
+    onAttempt: ({ endpoint, ok, ms, error }) => {
+      if (!ok) console.error(`Overpass ${endpoint} failed after ${ms}ms:`, error.message);
     }
-  }
-
-  throw lastError;
+  });
 }
 
-module.exports = { queryOverpass };
+module.exports = { queryOverpass, OverpassError };
