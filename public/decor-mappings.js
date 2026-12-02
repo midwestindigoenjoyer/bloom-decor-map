@@ -414,6 +414,17 @@ const DECOR_MAPPINGS = [
       { key: 'shop', value: 'hardware' }
     ]
   },
+  {
+    name: 'Stationery Store',
+    icon: '✏️',
+    image: 'Decor Yellow Stationery.png',
+    mapIcon: 'MapIcon_StationeryStore.png',
+    color: '#FF5722',
+    tags: [
+      { key: 'shop', value: 'stationery' },
+      { key: 'shop', value: 'craft' }
+    ]
+  },
 
   // ========== SPECIAL ==========
   {
