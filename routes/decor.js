@@ -10,7 +10,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { buildOverpassQuery, buildOverpassBboxQuery, buildOverpassBboxQueryMulti, matchDecorCategories, DECOR_MAPPINGS } = require('../decor-mappings');
+const { buildOverpassQuery, buildOverpassBboxQuery, buildOverpassBboxQueryMulti, matchDecorCategories, DECOR_MAPPINGS } = require('../public/decor-mappings');
 const { queryOverpass } = require('../utils/overpass');
 const { calculateDistance } = require('../utils/haversine');
 const { logOverpassMetric } = require('../utils/metrics');

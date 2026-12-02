@@ -44,7 +44,7 @@ DEBUG=true npm start
 
 Thank you to [pixlpirate's pikmin map](https://github.com/pixlpirate/pikmin-map) project for already sorting out how the game interprets OSM data. To avoid re-inventing the wheel, I referenced this data when mapping the decor to OSM tags.
 
-`decor-mappings.js` contains 34 decor categories, each mapping one or more OSM tag.
+`public/decor-mappings.js` contains 39 decor categories, each mapping one or more OSM tag.
 
 Example:
 ```js
@@ -70,4 +70,4 @@ To add or adjust a category, edit the `DECOR_MAPPINGS` array. OSM tag reference:
 
 - This tool uses **live OSM data**. Pikmin Bloom uses OSM data that may be years out of date, so results can differ from the game.
 - Pikmin Bloom also pulls from Foursquare, but this data is not accessible, and even if it were, it would be impossible to calibrate without being able to see the game's source code. Most of the game data seems to come from OSM anyway.
-- The game's detector range is **100 meters** (`DETECTOR_RANGE` in `decor-mappings.js`).
+- The game's detector range is **100 meters** (`DETECTOR_RANGE` in `public/decor-mappings.js`).
