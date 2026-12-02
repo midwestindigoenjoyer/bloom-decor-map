@@ -598,10 +598,21 @@ out center tags qt;
   `.trim();
 }
 
-// Expose as globals for browser use (no module system)
-window.DECOR_MAPPINGS = DECOR_MAPPINGS;
-window.DETECTOR_RANGE = DETECTOR_RANGE;
-window.buildOverpassQuery = buildOverpassQuery;
-window.buildOverpassBboxQuery = buildOverpassBboxQuery;
-window.buildOverpassBboxQueryMulti = buildOverpassBboxQueryMulti;
-window.matchDecorCategories = matchDecorCategories;
+// Browser: expose as globals (no module system). Node: the Express server requires this file directly.
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    DECOR_MAPPINGS,
+    DETECTOR_RANGE,
+    buildOverpassQuery,
+    buildOverpassBboxQuery,
+    buildOverpassBboxQueryMulti,
+    matchDecorCategories
+  };
+} else {
+  window.DECOR_MAPPINGS = DECOR_MAPPINGS;
+  window.DETECTOR_RANGE = DETECTOR_RANGE;
+  window.buildOverpassQuery = buildOverpassQuery;
+  window.buildOverpassBboxQuery = buildOverpassBboxQuery;
+  window.buildOverpassBboxQueryMulti = buildOverpassBboxQueryMulti;
+  window.matchDecorCategories = matchDecorCategories;
+}
