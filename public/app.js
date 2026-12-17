@@ -50,6 +50,108 @@ function viewBounds() {
 }
 
 // ===========================
+// Check for Geolocation coordinate input
+// ===========================
+/**
+ * Parses a geolocation coordinate string in DD, DDM, or DMS format.
+ *
+ * @param {string} input - The coordinate string to parse.
+ * @returns {{lat: number, lon: number, display_name: string} | null}
+ */
+function parseCoordinates(input) {
+  if (typeof input !== 'string' || !input.trim()) {
+    return null;
+  }
+
+  const cleaned = input.trim();
+
+  const patterns = {
+    // 1. DMS: e.g., 22°21'45.6"N 114°07'30.2"E or 22 21 45.6 N, 114 07 30.2 E
+    dms: /^([+-])?\s*(\d{1,3})\s*[°ºd:\s]\s*(\d{1,2})\s*['′m:\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:["″s])?\s*([NS])?[\s,;]+([+-])?\s*(\d{1,3})\s*[°ºd:\s]\s*(\d{1,2})\s*['′m:\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:["″s])?\s*([EW])?$/i,
+
+    // 2. DDM: e.g., 22°21.76'N 114°07.50'E or 22 21.76 N, 114 07.50 E
+    ddm: /^([+-])?\s*(\d{1,3})\s*[°ºd:\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:['′m])?\s*([NS])?[\s,;]+([+-])?\s*(\d{1,3})\s*[°ºd:\s]\s*(\d{1,2}(?:\.\d+)?)\s*(?:['′m])?\s*([EW])?$/i,
+
+    // 3. DD: e.g., 22.36267, 114.12506 or 22.36267° N, 114.12506° E
+    dd: /^([+-])?\s*(\d{1,3}(?:\.\d+)?)\s*[°ºd]?\s*([NS])?[\s,;]+([+-])?\s*(\d{1,3}(?:\.\d+)?)\s*[°ºd]?\s*([EW])?$/i
+  };
+
+  let lat = null;
+  let lon = null;
+
+  const applyDirection = (val, sign, dir, isLat) => {
+    if (sign && dir) return null;
+    let result = val;
+    if (sign === '-') result = -result;
+    if (dir) {
+      const upperDir = dir.toUpperCase();
+      if (isLat && !['N', 'S'].includes(upperDir)) return null;
+      if (!isLat && !['E', 'W'].includes(upperDir)) return null;
+      if (upperDir === 'S' || upperDir === 'W') result = -Math.abs(result);
+    }
+    return result;
+  };
+
+  // Attempt DMS Match
+  let match = cleaned.match(patterns.dms);
+  if (match) {
+    const [, latSign, latD, latM, latS, latDir, lonSign, lonD, lonM, lonS, lonDir] = match;
+    if (Number(latM) >= 60 || Number(latS) >= 60 || Number(lonM) >= 60 || Number(lonS) >= 60) {
+      return null;
+    }
+    const rawLat = Number(latD) + Number(latM) / 60 + Number(latS) / 3600;
+    const rawLon = Number(lonD) + Number(lonM) / 60 + Number(lonS) / 3600;
+    lat = applyDirection(rawLat, latSign, latDir, true);
+    lon = applyDirection(rawLon, lonSign, lonDir, false);
+  }
+
+  // Attempt DDM Match
+  if (lat === null) {
+    match = cleaned.match(patterns.ddm);
+    if (match) {
+      const [, latSign, latD, latM, latDir, lonSign, lonD, lonM, lonDir] = match;
+      if (Number(latM) >= 60 || Number(lonM) >= 60) {
+        return null;
+      }
+      const rawLat = Number(latD) + Number(latM) / 60;
+      const rawLon = Number(lonD) + Number(lonM) / 60;
+      lat = applyDirection(rawLat, latSign, latDir, true);
+      lon = applyDirection(rawLon, lonSign, lonDir, false);
+    }
+  }
+
+  // Attempt DD Match
+  if (lat === null) {
+    match = cleaned.match(patterns.dd);
+    if (match) {
+      const [, latSign, latD, latDir, lonSign, lonD, lonDir] = match;
+      lat = applyDirection(Number(latD), latSign, latDir, true);
+      lon = applyDirection(Number(lonD), lonSign, lonDir, false);
+    }
+  }
+
+  // Final range validation: Latitude [-90, 90], Longitude [-180, 180]
+  if (
+    lat === null ||
+    lon === null ||
+    Number.isNaN(lat) ||
+    Number.isNaN(lon) ||
+    lat < -90 ||
+    lat > 90 ||
+    lon < -180 ||
+    lon > 180
+  ) {
+    return null;
+  }
+
+  return {
+    lat,
+    lon,
+    display_name: `${lat.toFixed(5)}, ${lon.toFixed(5)}`
+  };
+}
+
+// ===========================
 // Nominatim geocoding
 // ===========================
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
@@ -66,6 +168,11 @@ async function nominatimSearch(params, signal) {
 }
 
 async function nominatimGeocode(address) {
+  // first check if Geolocation coordinate is input
+  const coord = parseCoordinates( address);
+  if (coord) 
+    return( lat: coord.lat, lon: coord.lon, display_name: coord.display_name );
+  
   const data = await nominatimSearch({ q: address, limit: 1 });
   if (!data.length) return null;
   return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), display_name: data[0].display_name };
