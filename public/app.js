@@ -147,7 +147,7 @@ function parseCoordinates(input) {
   return {
     lat,
     lon,
-    display_name: `${lat.toFixed(5)}, ${lon.toFixed(5)}`
+    display_name: `${lat.toFixed(8)}, ${lon.toFixed(8)}`
   };
 }
 
@@ -171,7 +171,7 @@ async function nominatimGeocode(address) {
   // first check if Geolocation coordinate is input
   const coord = parseCoordinates( address);
   if (coord) 
-    return( lat: coord.lat, lon: coord.lon, display_name: coord.display_name );
+    return{ lat: parseFloat(coord.lat), lon: parseFloat(coord.lon), display_name: coord.display_name };
   
   const data = await nominatimSearch({ q: address, limit: 1 });
   if (!data.length) return null;
