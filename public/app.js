@@ -150,8 +150,10 @@ function init() {
 // ===========================
 function initMap() {
   map = L.map('map', {
-    center: [40.7128, -74.0060], // NYC default
-    zoom: 15,
+//    center: [40.7128, -74.0060], // NYC default
+//    zoom: 15,
+    center: [22.32046, 114.16966], // Kowloon side, Hong Kong
+    zoom: 14,
     zoomControl: true,
     attributionControl: true
   });
