@@ -6,6 +6,7 @@
  * OSM key/value pairs indicate that a real-world place belongs to that type.
  *
  * Sources: Pikipedia, PikminDecorPredictor, pixlpirate/pikmin-map
+ *          https://www.pikminwiki.com/Decor_Pikmin#Decor_types
  *
  * Data structure for each mapping:
  *   name   - Must match the in-game decor name exactly
@@ -22,6 +23,11 @@
  * Yelp, Google Places) and may be using OSM data that is years out of date.
  * Results from this tool (which queries live OSM data) will sometimes differ
  * from what appears in the game.
+ *
+ * Updated on 16/122026 by RaymondPotato with the tags specified in 
+ * https://www.pikminwiki.com/Decor_Pikmin#Decor_types and change
+ * the pikmins icons to yellow as it is my daughter's favourite color pikmin
+ *
  */
 
 /** The game's fixed detector radius in meters. Pikmin within this range of a
@@ -33,7 +39,7 @@ const DECOR_MAPPINGS = [
   {
     name: 'Restaurant',
     icon: '👨‍🍳',
-    image: 'Decor Ice Chef Hat.png',     // Ice — only color available for Chef Hat
+    image: 'Decor Yellow Chef Hat.png',
     mapIcon: 'MapIcon_Restaurant.png',
     color: '#E74C3C',
     tags: [{ key: 'amenity', value: 'restaurant' }]
@@ -45,42 +51,50 @@ const DECOR_MAPPINGS = [
     mapIcon: 'MapIcon_Cafe.png',
     color: '#8B4513',
     tags: [
-      { key: 'amenity', value: 'cafe' },
-      { key: 'cuisine', value: 'coffee_shop' }
+      { key: 'amenity', value: 'cafe' }
+//      { key: 'cuisine', value: 'coffee_shop' }
     ]
   },
   {
     name: 'Sweetshop',
     icon: '🍩',
-    image: 'Decor Winged Donut.png',
+    image: 'Decor Yellow Donut.png',
     mapIcon: 'MapIcon_Doughnut.png',
     color: '#FF69B4',
     tags: [
-      { key: 'shop', value: 'pastry' },
-      { key: 'shop', value: 'confectionery' }
-    ]
-  },
-  {
-    name: 'Bakery',
-    icon: '🥖',
-    image: 'Decor Red Baguette.png',
-    mapIcon: 'MapIcon_Bakery.png',
-    color: '#D4A574',
-    tags: [
-      { key: 'shop', value: 'bakery' },
-      { key: 'cuisine', value: 'pretzel' }
+      { key: 'shop', value: 'pastry' }
+//      { key: 'shop', value: 'confectionery' }
     ]
   },
   {
     name: 'Burger Place',
     icon: '🍔',
-    image: 'Decor Red Burger.png',
+    image: 'Decor Yellow Burger.png',
     mapIcon: 'MapIcon_Hamburger.png',
     color: '#F39C12',
     tags: [
-      { key: 'amenity', value: 'fast_food' },
-      { key: 'cuisine', value: 'burger' }
+      { key: 'amenity', value: 'fast_food' }
+//      { key: 'cuisine', value: 'burger' }
     ]
+  },
+  {
+    name: 'Bakery',
+    icon: '🥖',
+    image: 'Decor Yellow Baguette.png',
+    mapIcon: 'MapIcon_Bakery.png',
+    color: '#D4A574',
+    tags: [
+      { key: 'shop', value: 'bakery' }
+//      { key: 'cuisine', value: 'pretzel' }
+    ]
+  },
+  {
+    name: 'Corner Store',
+    icon: '🏪',
+    image: 'Decor Yellow Snack.png',
+    mapIcon: 'MapIcon_ConvenienceStore.png',
+    color: '#FF9800',
+    tags: [{ key: 'shop', value: 'convenience' }]
   },
   {
     name: 'Supermarket',
@@ -90,20 +104,12 @@ const DECOR_MAPPINGS = [
     color: '#FFE135',
     tags: [{ key: 'shop', value: 'supermarket' }]
   },
-  {
-    name: 'Corner Store',
-    icon: '🏪',
-    image: 'Decor Purple Snack.png',
-    mapIcon: 'MapIcon_ConvenienceStore.png',
-    color: '#FF9800',
-    tags: [{ key: 'shop', value: 'convenience' }]
-  },
 
   // ========== CUISINE TYPES ==========
   {
     name: 'Sushi Restaurant',
     icon: '🍣',
-    image: 'Decor White Sushi.png',
+    image: 'Decor Yellow Sushi.png',
     mapIcon: 'MapIcon_SushiRestaurant.png',
     color: '#FF6B6B',
     tags: [{ key: 'cuisine', value: 'sushi' }]
@@ -111,19 +117,20 @@ const DECOR_MAPPINGS = [
   {
     name: 'Italian Restaurant',
     icon: '🍕',
-    image: 'Decor Winged Pasta.png',
+    image: 'Decor Yellow Pasta.png',
     mapIcon: 'MapIcon_ItalianRestaurant.png',
     color: '#27AE60',
     tags: [
       { key: 'cuisine', value: 'pizza' },
-      { key: 'cuisine', value: 'pasta' },
-      { key: 'cuisine', value: 'italian' }
+      { key: 'cuisine', value: 'mediterranean' }
+//      { key: 'cuisine', value: 'pasta' },
+//      { key: 'cuisine', value: 'italian' }
     ]
   },
   {
     name: 'Ramen Restaurant',
     icon: '🍜',
-    image: 'Decor Red Ramen Keychain.png',
+    image: 'Decor Yellow Ramen Keychain.png',
     mapIcon: 'MapIcon_RamenRestaurant.png',
     color: '#E67E22',
     tags: [
@@ -143,24 +150,25 @@ const DECOR_MAPPINGS = [
     tags: [
       { key: 'cuisine', value: 'curry' },
       { key: 'cuisine', value: 'indian' },
-      { key: 'cuisine', value: 'nepalese' }
+      { key: 'cuisine', value: 'sri_lankan' }
+//      { key: 'cuisine', value: 'nepalese' }
     ]
   },
   {
     name: 'Mexican Restaurant',
     icon: '🌮',
-    image: 'Decor Winged Taco.png',
+    image: 'Decor Yellow Taco.png',
     mapIcon: 'MapIcon_MexicanRestaurant.png',
     color: '#E74C3C',
     tags: [
-      { key: 'cuisine', value: 'mexican' },
-      { key: 'cuisine', value: 'tex-mex' }
+      { key: 'cuisine', value: 'mexican' }
+//      { key: 'cuisine', value: 'tex-mex' }
     ]
   },
   {
     name: 'Korean Restaurant',
     icon: '🥬',
-    image: 'Decor Purple Kimchi.png',   // Purple — only color available for Kimchi
+    image: 'Decor Yellow Kimchi.png',
     mapIcon: 'MapIcon_KoreanRestaurant.png',
     color: '#E91E63',
     tags: [{ key: 'cuisine', value: 'korean' }]
@@ -170,7 +178,7 @@ const DECOR_MAPPINGS = [
   {
     name: 'Forest',
     icon: '🌲',
-    image: 'Decor Blue Acorn.png',
+    image: 'Decor Yellow Acorn.png',
     mapIcon: 'MapIcon_Forest.png',
     color: '#228B22',
     tags: [
@@ -181,7 +189,7 @@ const DECOR_MAPPINGS = [
   {
     name: 'Waterside',
     icon: '🎣',
-    image: 'Decor Blue Fishing Lure.png',
+    image: 'Decor Yellow Fishing Lure.png',
     mapIcon: 'MapIcon_Water.png',
     color: '#3498DB',
     tags: [{ key: 'natural', value: 'water' }]
@@ -189,26 +197,26 @@ const DECOR_MAPPINGS = [
   {
     name: 'Beach',
     icon: '🏖️',
-    image: 'Decor White Shell.png',
+    image: 'Decor Yellow Shell.png',
     mapIcon: 'MapIcon_Beach.png',
     color: '#F4D03F',
     tags: [{ key: 'natural', value: 'beach' }]
   },
   {
-    name: 'Mountain',
-    icon: '⛰️',
-    image: 'Decor Rock Mountain Pin Badge.png',
-    mapIcon: 'MapIcon_Mountain.png',
-    color: '#7F8C8D',
-    tags: [{ key: 'natural', value: 'peak' }]
-  },
-  {
     name: 'Park',
     icon: '🍀',
-    image: 'Decor Blue Clover.png',
+    image: 'Decor Yellow Clover.png',
     mapIcon: 'MapIcon_Park.png',
     color: '#32CD32',
     tags: [{ key: 'leisure', value: 'park' }]
+  },
+  {
+    name: 'Mountain',
+    icon: '⛰️',
+    image: 'Decor Yellow Mountain Pin Badge.png',
+    mapIcon: 'MapIcon_Mountain.png',
+    color: '#7F8C8D',
+    tags: [{ key: 'natural', value: 'peak' }]
   },
 
   // ========== TRANSPORTATION ==========
@@ -219,14 +227,14 @@ const DECOR_MAPPINGS = [
     mapIcon: 'MapIcon_AirPort.png',
     color: '#5DADE2',
     tags: [
-      { key: 'aeroway', value: 'aerodrome' },
-      { key: 'aeroway', value: 'heliport' }
+      { key: 'aeroway', value: 'aerodrome' }
+//      { key: 'aeroway', value: 'heliport' }
     ]
   },
   {
     name: 'Station',
     icon: '🚂',
-    image: 'Decor Purple Paper Train.png',
+    image: 'Decor Yellow Paper Train.png',
     mapIcon: 'MapIcon_Station.png',
     color: '#1ABC9C',
     tags: [
@@ -237,7 +245,7 @@ const DECOR_MAPPINGS = [
   {
     name: 'Bus Stop',
     icon: '🚌',
-    image: 'Decor Rock Bus Papercraft.png',
+    image: 'Decor Yellow Bus Papercraft.png',
     mapIcon: 'MapIcon_BusStop.png',
     color: '#9B59B6',
     tags: [{ key: 'highway', value: 'bus_stop' }]
@@ -245,12 +253,12 @@ const DECOR_MAPPINGS = [
   {
     name: 'Bridge',
     icon: '🌉',
-    image: 'Decor Rock Bridge Pin Badge.png',
+    image: 'Decor Yellow Bridge Pin Badge.png',
     mapIcon: 'MapIcon_Bridge.png',
     color: '#95A5A6',
     tags: [
-      { key: 'bridge', value: 'yes' },
-      { key: 'bridge', value: 'viaduct' }
+      { key: 'bridge', value: 'yes' }
+//      { key: 'bridge', value: 'viaduct' }
     ]
   },
 
@@ -258,7 +266,7 @@ const DECOR_MAPPINGS = [
   {
     name: 'Movie Theater',
     icon: '🍿',
-    image: 'Decor Purple Popcorn Snack.png',
+    image: 'Decor Yellow Popcorn Snack.png',
     mapIcon: 'MapIcon_Theatre.png',
     color: '#C0392B',
     tags: [{ key: 'amenity', value: 'cinema' }]
@@ -266,18 +274,10 @@ const DECOR_MAPPINGS = [
   {
     name: 'Zoo',
     icon: '🦁',
-    image: 'Decor Ice Stag Beetle.png',          // Ice — only color available
+    image: 'Decor Yellow Stag Beetle.png',       // xxxIce — only color available
     mapIcon: 'MapIcon_Zoo.png',
     color: '#F1C40F',
     tags: [{ key: 'tourism', value: 'zoo' }]
-  },
-  {
-    name: 'Theme Park',
-    icon: '🎢',
-    image: 'Decor Blue Theme Park Ticket 1.png',
-    mapIcon: 'MapIcon_AmusementPark.png',
-    color: '#E91E63',
-    tags: [{ key: 'tourism', value: 'theme_park' }]
   },
   {
     name: 'Stadium',
@@ -287,12 +287,20 @@ const DECOR_MAPPINGS = [
     color: '#2ECC71',
     tags: [{ key: 'leisure', value: 'stadium' }]
   },
+  {
+    name: 'Theme Park',
+    icon: '🎢',
+    image: 'Decor Yellow Theme Park Ticket 1.png',
+    mapIcon: 'MapIcon_AmusementPark.png',
+    color: '#E91E63',
+    tags: [{ key: 'tourism', value: 'theme_park' }]
+  },
 
   // ========== SERVICES ==========
   {
     name: 'Pharmacy',
     icon: '💊',
-    image: 'Decor White Toothbrush.png',
+    image: 'Decor Yellow Toothbrush.png',
     mapIcon: 'MapIcon_Pharmacy.png',
     color: '#00BCD4',
     tags: [{ key: 'amenity', value: 'pharmacy' }]
@@ -300,15 +308,23 @@ const DECOR_MAPPINGS = [
   {
     name: 'Post Office',
     icon: '📮',
-    image: 'Decor Red Stamp.png',
+    image: 'Decor Yellow Stamp.png',
     mapIcon: 'MapIcon_Posts.png',
     color: '#FF5722',
     tags: [{ key: 'amenity', value: 'post_office' }]
   },
   {
+    name: 'Hair Salon',
+    icon: '✂️',
+    image: 'Decor Yellow Scissors.png',
+    mapIcon: 'MapIcon_Salon.png',
+    color: '#FF4081',
+    tags: [{ key: 'shop', value: 'hairdresser' }]
+  },
+  {
     name: 'Library & Bookstore',
     icon: '📚',
-    image: 'Decor Rock Tiny Book.png',
+    image: 'Decor Yellow Tiny Book.png',
     mapIcon: 'MapIcon_Library.png',
     color: '#795548',
     tags: [
@@ -317,17 +333,9 @@ const DECOR_MAPPINGS = [
     ]
   },
   {
-    name: 'Hair Salon',
-    icon: '✂️',
-    image: 'Decor Winged Scissors.png',
-    mapIcon: 'MapIcon_Salon.png',
-    color: '#FF4081',
-    tags: [{ key: 'shop', value: 'hairdresser' }]
-  },
-  {
     name: 'Hotel',
     icon: '🏨',
-    image: 'Decor Purple Hotel Amenities.png',
+    image: 'Decor Yellow Hotel Amenities.png',
     mapIcon: 'MapIcon_Hotel.png',
     color: '#673AB7',
     tags: [{ key: 'tourism', value: 'hotel' }]
@@ -335,19 +343,19 @@ const DECOR_MAPPINGS = [
   {
     name: 'University',
     icon: '🎓',
-    image: 'Decor Blue College Crest Patch.png',
+    image: 'Decor Yellow College Crest Patch.png',
     mapIcon: 'MapIcon_Crest.png', 
     color: '#3F51B5',
     tags: [
       { key: 'amenity', value: 'university' },
-      { key: 'amenity', value: 'college' },
-      { key: 'building', value: 'university' }
+      { key: 'amenity', value: 'college' }
+//      { key: 'building', value: 'university' }
     ]
   },
   {
     name: 'Laundry',
     icon: '🧺',
-    image: 'Decor White Laundry Item.png',
+    image: 'Decor Yellow Laundry Item.png',
     mapIcon: 'MapIcon_Laundry.png',  
     color: '#00BCD4',
     tags: [
@@ -360,18 +368,18 @@ const DECOR_MAPPINGS = [
   {
     name: 'Art Gallery',
     icon: '🎨',
-    image: 'Decor Purple Paint.png',
+    image: 'Decor Yellow Paint.png',
     mapIcon: 'MapIcon_Museum.png',
     color: '#9C27B0',
     tags: [
-      { key: 'shop', value: 'art' },
-      { key: 'tourism', value: 'museum' }
+      { key: 'shop', value: 'art' }
+//      { key: 'tourism', value: 'museum' }
     ]
   },
   {
     name: 'Clothes Store',
     icon: '👕',
-    image: 'Decor Winged Sneaker Keychain.png',
+    image: 'Decor Yellow Sneaker Keychain.png',
     mapIcon: 'MapIcon_ClosthingStore.png',
     color: '#E91E63',
     tags: [
@@ -382,13 +390,13 @@ const DECOR_MAPPINGS = [
   {
     name: 'Makeup Store',
     icon: '💄',
-    image: 'Decor White Makeup.png',
+    image: 'Decor Yellow Makeup.png',
     mapIcon: 'MapIcon_Cosme.png',
     color: '#9C27B0',
     tags: [
-      { key: 'shop', value: 'department_store' },
-      { key: 'shop', value: 'cosmetics' },
-      { key: 'amenity', value: 'pharmacy' }
+      { key: 'shop', value: 'department_store' }
+//      { key: 'shop', value: 'cosmetics' },
+//      { key: 'amenity', value: 'pharmacy' }
     ]
   },
   {
@@ -404,9 +412,9 @@ const DECOR_MAPPINGS = [
     ]
   },
   {
-    name: 'Hardware Store',
+    name: 'DIY Store',
     icon: '🔧',
-    image: 'Decor Rock Tool.png',
+    image: 'Decor Yellow Tool.png',
     mapIcon: 'MapIcon_HardwareStore.png',
     color: '#FF5722',
     tags: [
@@ -425,25 +433,28 @@ const DECOR_MAPPINGS = [
       { key: 'shop', value: 'craft' }
     ]
   },
-
+  
   // ========== SPECIAL ==========
   {
     name: 'Shrines & Temples',
     icon: '⛩️',
-    image: 'Decor Red Fortune 1.png',
+    image: 'Decor Yellow Fortune 1.png',
     mapIcon: 'MapIcon_Omikuji.png',
     color: '#D32F2F',
+    tags: [
+      { key: 'amenity', value: 'place_of_worship' }
+    ]
     // Compound AND-logic groups: all tags within a group must match.
     // Groups are OR'd together. Mirrors pikmin-map's behaviour: requires
     // both building type AND religion to be tagged, which avoids false
     // positives from churches, mosques, etc. tagged amenity=place_of_worship.
-    tagGroups: [
-      [{ key: 'building', value: 'shrine'  }, { key: 'religion', value: 'shinto'   }],
-      [{ key: 'building', value: 'shrine'  }, { key: 'religion', value: 'buddhist' }],
-      [{ key: 'building', value: 'temple'  }, { key: 'religion', value: 'shinto'   }],
-      [{ key: 'building', value: 'temple'  }, { key: 'religion', value: 'buddhist' }],
-    ]
-  }
+//  tagGroups: [
+//    [{ key: 'building', value: 'shrine'  }, { key: 'religion', value: 'shinto'   }],
+//    [{ key: 'building', value: 'shrine'  }, { key: 'religion', value: 'buddhist' }],
+//    [{ key: 'building', value: 'temple'  }, { key: 'religion', value: 'shinto'   }],
+//    [{ key: 'building', value: 'temple'  }, { key: 'religion', value: 'buddhist' }],
+//  ]
+  } 
 ];
 
 // ===========================
